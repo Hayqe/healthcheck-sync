@@ -113,6 +113,14 @@ class GadgetbridgeMapperTest {
     }
 
     @Test
+    fun rowingWorkoutMapsToRowing() {
+        val workouts = listOf(GadgetbridgeMapper.WorkoutRow(startSec = 3600L, endSec = 7200L, type = 135, distanceM = 0, calories = 446))
+        val d = GadgetbridgeMapper.map(emptyList(), emptyList(), emptyList(), workouts, setOf(Metric.WORKOUTS), zone)
+        assertEquals("Rowing", d.workouts[0].type)
+        assertEquals(446.0, d.workouts[0].kcal!!, 0.001)
+    }
+
+    @Test
     fun unsupportedMetricsProduceNoRows() {
         val rows = activity(
             GadgetbridgeMapper.ActivityRow(3600L, steps = 10, calories = 0, distanceM = 0, spo = 0, heartRate = 0, restingHr = 0),

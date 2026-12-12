@@ -140,7 +140,8 @@ class GadgetbridgeReader(private val ctx: Context, private val dbUri: Uri?) : He
         """.trimIndent()
         val out = ArrayList<GadgetbridgeMapper.WorkoutRow>()
         db.rawQuery(sql, arrayOf(w.since.epochSecond.toString(), w.until.epochSecond.toString())).use { c ->
-            while (c.moveToNext()) out += GadgetbridgeMapper.WorkoutRow(c.getLong(0), c.getLong(1), c.getInt(2), c.getInt(3), c.getInt(4))
+            // TYPE is a GreenDAO byte (signed); mask to unsigned so values > 127 (e.g. 135 = rowing machine) map correctly.
+            while (c.moveToNext()) out += GadgetbridgeMapper.WorkoutRow(c.getLong(0), c.getLong(1), c.getInt(2) and 0xFF, c.getInt(3), c.getInt(4))
         }
         return out
     }
