@@ -2,12 +2,12 @@ package com.mikweb.healthchecksync.core
 
 /** Stable error codes; the UI turns them into plain-language text (strings.xml, EN/DE/IT). */
 enum class SyncErrorCode {
-    NOT_PAIRED, HC_UNAVAILABLE, NO_PERMISSION, NO_BACKGROUND_PERMISSION, NETWORK, TLS, UNAUTHORIZED, DISABLED,
+    NOT_PAIRED, SOURCE_UNAVAILABLE, NO_PERMISSION, NETWORK, TLS, UNAUTHORIZED, DISABLED,
     TOO_LARGE, RATE_LIMITED, SERVER, BAD_PAYLOAD, UNSUPPORTED_VERSION, UNSAFE_URL, NO_NETWORK_POLICY, OTHER;
 
     /** Worth retrying later without user action. */
     val transient: Boolean
-        get() = this == NETWORK || this == RATE_LIMITED || this == SERVER || this == TOO_LARGE || this == NO_BACKGROUND_PERMISSION
+        get() = this == NETWORK || this == RATE_LIMITED || this == SERVER || this == TOO_LARGE
 }
 
 class SyncException(val code: SyncErrorCode, val detail: String = "", cause: Throwable? = null) : Exception("$code $detail", cause)

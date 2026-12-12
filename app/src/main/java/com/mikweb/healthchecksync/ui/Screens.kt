@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -16,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,10 +33,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.health.connect.client.HealthConnectClient
-import androidx.health.connect.client.PermissionController
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.activity.compose.rememberLauncherForActivityResult
 import com.mikweb.healthchecksync.BuildConfig
 import com.mikweb.healthchecksync.R
 import com.mikweb.healthchecksync.core.*
@@ -53,9 +52,8 @@ fun metricLabel(m: Metric): String = stringResource(when (m) {
 @Composable
 fun errorText(code: SyncErrorCode?): String = stringResource(when (code) {
     SyncErrorCode.NOT_PAIRED -> R.string.err_not_paired
-    SyncErrorCode.HC_UNAVAILABLE -> R.string.err_hc_unavailable
+    SyncErrorCode.SOURCE_UNAVAILABLE -> R.string.err_source_unavailable
     SyncErrorCode.NO_PERMISSION -> R.string.err_no_permission
-    SyncErrorCode.NO_BACKGROUND_PERMISSION -> R.string.err_no_bg_permission
     SyncErrorCode.NETWORK -> R.string.err_network
     SyncErrorCode.TLS -> R.string.err_tls
     SyncErrorCode.UNAUTHORIZED -> R.string.err_unauthorized
@@ -191,15 +189,12 @@ fun HomeScreen(vm: AppViewModel) {
     val ctx = LocalContext.current
     val st by vm.state.collectAsState()
     val run by vm.sync.collectAsState()
-    val hc by vm.hc.collectAsState()
+    val source by vm.source.collectAsState()
     val now = remember(st, run) { System.currentTimeMillis() }
     val last = st.log.firstOrNull()
     val failed = last != null && !last.ok
     val intervalMs = st.intervalHours * 3_600_000L
 
-    val permLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { vm.refreshHc() }
-
-    val busy = run !is SyncStatus.Running && run !is SyncStatus.Queued
     val (progress, color, title, sub) = when {
         run is SyncStatus.Running -> {
             val r = run as SyncStatus.Running
@@ -229,14 +224,14 @@ fun HomeScreen(vm: AppViewModel) {
             Text(stringResource(R.string.status_total, st.totalRows), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            Button(onClick = { vm.syncNow() }, enabled = !spinning && hc.status == HcStatus.AVAILABLE, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Button(onClick = { vm.syncNow() }, enabled = !spinning && source == SourceAvailability.READY, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Icon(Icons.Filled.Refresh, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.btn_sync_now))
             }
         }
         if (failed) item {
             ResultBanner(false, errorText(last!!.code) + if (last.detail.isNotBlank()) "\n(${last.detail})" else "")
         }
-        item { HcGuidance(vm, hc, st, onGrant = { permLauncher.launch(hc.allRequested) }) }
+        item { SourceGuidance(source, vm) }
         item { Text(stringResource(R.string.fresh_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth()) }
         items(Metric.entries.filter { st.enabled(it) }) { m -> FreshnessRow(m, st.freshness[m.key], now) }
         item { Spacer(Modifier.height(8.dp)) }
@@ -264,40 +259,27 @@ private fun FreshnessRow(m: Metric, ts: Long?, now: Long) {
 }
 
 @Composable
-private fun HcGuidance(vm: AppViewModel, hc: HcState, st: PrefsState, onGrant: () -> Unit) {
+private fun SourceGuidance(source: SourceAvailability?, vm: AppViewModel) {
     val ctx = LocalContext.current
-    when (hc.status) {
-        HcStatus.UNAVAILABLE -> InfoCard(Icons.Filled.Warning, stringResource(R.string.hc_unavailable_title), stringResource(R.string.hc_unavailable_body), null, null)
-        HcStatus.UPDATE_REQUIRED -> {
-            val android14 = android.os.Build.VERSION.SDK_INT >= 34
-            InfoCard(Icons.Filled.Warning, stringResource(R.string.hc_update_title),
-                stringResource(if (android14) R.string.hc_update_body_14 else R.string.hc_update_body_old),
-                stringResource(if (android14) R.string.btn_open_hc_settings else R.string.btn_open_play)) {
-                val i = if (android14) Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
-                else Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.apps.healthdata&url=healthconnect%3A%2F%2Fonboarding")).setPackage("com.android.vending")
-                runCatching { ctx.startActivity(i) }
-            }
-        }
-        HcStatus.AVAILABLE -> {
-            val missing = hc.missing(Metric.entries.filter { st.enabled(it) })
-            if (missing.isNotEmpty()) {
-                InfoCard(Icons.Filled.Lock, stringResource(R.string.perm_title), stringResource(R.string.perm_body) + "\n" + missing.joinToString(", ") { ctx.getString(metricRes(it)) }, stringResource(R.string.btn_grant), onGrant)
-            } else if (hc.extras.contains(HcPermissions.BACKGROUND) && !hc.backgroundGranted) {
-                InfoCard(Icons.Filled.Info, stringResource(R.string.perm_bg_title), stringResource(R.string.perm_bg_body), stringResource(R.string.btn_grant), onGrant)
-            } else if (st.paired) {
-                BatteryHint()
-            }
-        }
-        HcStatus.UNKNOWN -> {}
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.pickGadgetbridgeDb(uri)
     }
-}
-
-private fun metricRes(m: Metric) = when (m) {
-    Metric.STEPS -> R.string.m_steps; Metric.DISTANCE -> R.string.m_distance; Metric.ACTIVE_KCAL -> R.string.m_kcal
-    Metric.FLOORS -> R.string.m_floors; Metric.HEART_RATE -> R.string.m_hr; Metric.RESTING_HR -> R.string.m_rhr
-    Metric.HRV -> R.string.m_hrv; Metric.SPO2 -> R.string.m_spo2; Metric.VO2MAX -> R.string.m_vo2
-    Metric.WEIGHT -> R.string.m_weight; Metric.BODY_FAT -> R.string.m_fat; Metric.BLOOD_PRESSURE -> R.string.m_bp
-    Metric.GLUCOSE -> R.string.m_glucose; Metric.SLEEP -> R.string.m_sleep; Metric.WORKOUTS -> R.string.m_workouts
+    when (source) {
+        null -> {} // not checked yet
+        SourceAvailability.PROVIDER_MISSING -> InfoCard(
+            Icons.Filled.Warning, stringResource(R.string.src_provider_title), stringResource(R.string.src_provider_body),
+            stringResource(R.string.btn_open_fdroid),
+        ) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/packages/nodomain.freeyourgadget.gadgetbridge/"))) } }
+        SourceAvailability.NO_EXPORT -> InfoCard(
+            Icons.Filled.Info, stringResource(R.string.src_no_export_title), stringResource(R.string.src_no_export_body),
+            stringResource(R.string.btn_pick_export),
+        ) { picker.launch(arrayOf("*/*")) }
+        SourceAvailability.NO_ACCESS -> InfoCard(
+            Icons.Filled.Warning, stringResource(R.string.src_no_access_title), stringResource(R.string.src_no_access_body),
+            stringResource(R.string.btn_pick_export),
+        ) { picker.launch(arrayOf("*/*")) }
+        SourceAvailability.READY -> BatteryHint()
+    }
 }
 
 @Composable
@@ -384,9 +366,11 @@ private fun ChipChoice(options: List<Int>, selected: Int, label: @Composable (In
 @Composable
 fun SettingsScreen(vm: AppViewModel) {
     val st by vm.state.collectAsState()
-    val ctx = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
     var privacy by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.pickGadgetbridgeDb(uri)
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.set_server, st.server), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -403,13 +387,20 @@ fun SettingsScreen(vm: AppViewModel) {
         SwitchRow(stringResource(R.string.set_unsafe), stringResource(R.string.set_unsafe_note), st.unsafeLan) { vm.setUnsafeLan(it) }
 
         HorizontalDivider()
+        SectionTitle(R.string.set_gadgetbridge)
+        OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.btn_pick_export))
+        }
+        Text(stringResource(R.string.set_gadgetbridge_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (st.gadgetbridgeDbUri.isNotEmpty()) {
+            Text(stringResource(R.string.set_gadgetbridge_picked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        }
+
+        HorizontalDivider()
         SectionTitle(R.string.set_metrics)
         Metric.entries.forEach { m -> SwitchRow(metricLabel(m), null, st.enabled(m)) { vm.setMetric(m, it) } }
 
         HorizontalDivider()
-        OutlinedButton(onClick = { runCatching { ctx.startActivity(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)) } }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.btn_open_hc_settings))
-        }
         OutlinedButton(onClick = { privacy = !privacy }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_privacy)) }
         if (privacy) PrivacyContent()
         OutlinedButton(

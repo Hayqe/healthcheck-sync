@@ -10,13 +10,13 @@
     <string name="btn_grant">Zugriff erlauben</string>
 
     <string name="onb_title">Deine Gesundheitsdaten gehen nur an deinen eigenen Server</string>
-    <string name="onb_lead">Health Check Sync liest deine Health-Connect-Daten und sendet sie an die Health-Check-App in deiner eigenen Nextcloud.</string>
+    <string name="onb_lead">Health Check Sync liest die Gesundheitsdaten, die Gadgetbridge von deiner Uhr oder deinem Band sammelt, und sendet sie an die Health-Check-App in deiner eigenen Nextcloud.</string>
     <string name="onb_1">Nichts geht an uns oder Dritte: keine Konten, keine Analyse, keine Werbung. Der einzige Server, mit dem die App spricht, ist der, den du koppelst.</string>
     <string name="onb_2">Die Synchronisation läuft alle paar Stunden im Hintergrund. Du kannst auch auf „Jetzt synchronisieren“ tippen.</string>
-    <string name="onb_3">Die App liest nur. Sie schreibt nie in Health Connect. Du bestimmst, welche Datentypen sie sehen darf.</string>
+    <string name="onb_3">Die App liest nur die exportierten Gadgetbridge-Daten. Sie schreibt nie in Gadgetbridge. Du bestimmst, welche Datentypen sie senden darf.</string>
     <string name="set_privacy">Datenschutzerklärung</string>
     <string name="privacy_title">Datenschutzerklärung</string>
-    <string name="privacy_body">Health Check Sync liest die Health-Connect-Datentypen, die du erlaubst (Schritte, Distanz, aktive Kalorien, Etagen, Herzfrequenz, Ruheherzfrequenz, Herzfrequenzvariabilität, Blutsauerstoff, VO2max, Gewicht, Körperfett, Blutdruck, Blutzucker, Schlaf und Trainingseinheiten) und sendet sie per HTTPS an die Nextcloud, die du gekoppelt hast – an keine andere Adresse.\n\nDie App hat keine Analyse, kein Tracking, keine Werbung und keinen Entwickler-Server. Das Zugriffstoken wird verschlüsselt auf diesem Telefon gespeichert. Sync-Verlauf und Einstellungen bleiben auf diesem Telefon. Du kannst jederzeit aufhören: Kopplung in den Einstellungen entfernen, Berechtigungen in Health Connect widerrufen oder die App deinstallieren.\n\nWas deine Nextcloud mit den Daten macht, bestimmen dein Server und die Health-Check-App. Diese App gibt keine medizinischen Ratschläge.</string>
+    <string name="privacy_body">Health Check Sync liest den Gadgetbridge-Export, den du wählst (Schritte, Distanz, aktive Kalorien, Herzfrequenz, Ruheherzfrequenz, Blutsauerstoff, Schlaf und Workouts) und sendet ihn per HTTPS an die Nextcloud, die du gekoppelt hast – an keine andere Adresse.\n\nSie nutzt keine Google-Dienste und kein Health Connect. Die App hat keine Analyse, kein Tracking, keine Werbung und keinen Entwickler-Server. Das Zugriffstoken wird verschlüsselt auf diesem Telefon gespeichert. Sync-Verlauf und Einstellungen bleiben auf diesem Telefon. Du kannst jederzeit aufhören: Kopplung in den Einstellungen entfernen oder die App deinstallieren.\n\nWas deine Nextcloud mit den Daten macht, bestimmen dein Server und die Health-Check-App. Diese App gibt keine medizinischen Ratschläge.</string>
 
     <string name="pair_title">Mit deiner Nextcloud verbinden</string>
     <string name="pair_intro">Öffne in Nextcloud Health Check → Daten → Android-Sync und erzeuge einen Kopplungscode. Scanne ihn hier.</string>
@@ -54,17 +54,14 @@
     <string name="fresh_title">Neueste Daten je Typ</string>
     <string name="fresh_none">noch nichts gesendet</string>
 
-    <string name="hc_unavailable_title">Health Connect ist nicht verfügbar</string>
-    <string name="hc_unavailable_body">Dieses Telefon unterstützt Health Connect nicht (Android 9 oder neuer nötig, und der Hersteller muss es anbieten).</string>
-    <string name="hc_update_title">Health Connect braucht ein Update</string>
-    <string name="hc_update_body_14">Ab Android 14 ist Health Connect Teil des Systems. Öffne die Einstellungen und installiere ausstehende System- oder Google-Play-Updates.</string>
-    <string name="hc_update_body_old">Ab Android 13 und älter: Installiere oder aktualisiere die App „Health Connect by Android“ aus Google Play.</string>
-    <string name="btn_open_hc_settings">Health Connect öffnen</string>
-    <string name="btn_open_play">Google Play öffnen</string>
-    <string name="perm_title">Zugriff auf Health Connect erlauben</string>
-    <string name="perm_body">Health Check Sync braucht Lesezugriff auf diese Datentypen:</string>
-    <string name="perm_bg_title">Lesen im Hintergrund erlauben</string>
-    <string name="perm_bg_body">Ohne diese Berechtigung kann die automatische Sync Health Connect nicht lesen, solange die App geschlossen ist. Tippe unten und erlaube „Im Hintergrund auf Daten zugreifen“.</string>
+    <string name="src_provider_title">Gadgetbridge ist nicht installiert</string>
+    <string name="src_provider_body">Health Check Sync liest die Daten, die Gadgetbridge von deiner Huawei/Honor-Uhr oder -Band exportiert. Installiere Gadgetbridge und koppele dein Gerät dort zuerst.</string>
+    <string name="btn_open_fdroid">Gadgetbridge holen</string>
+    <string name="src_no_export_title">Gadgetbridge-Export wählen</string>
+    <string name="src_no_export_body">Aktiviere in Gadgetbridge den Auto-Export (Einstellungen → Auto export) und wähle die exportierte Datei „Gadgetbridge“.</string>
+    <string name="src_no_access_title">Exportdatei nicht lesbar</string>
+    <string name="src_no_access_body">Die gewählte Datei kann nicht gelesen werden. Wähle die aktuelle Gadgetbridge-Exportdatei erneut.</string>
+    <string name="btn_pick_export">Exportdatei wählen</string>
     <string name="batt_title">Sync am Laufen halten</string>
     <string name="batt_body">Manche Telefone beenden Hintergrund-Apps. Wenn im Protokoll keine Syncs mehr erscheinen, stelle den Akkuverbrauch dieser App auf „Unbeschränkt“.</string>
     <string name="btn_battery_settings">App-Einstellungen</string>
@@ -81,9 +78,12 @@
     <string name="set_hours">%1$d Std.</string>
     <string name="set_backfill">Erste Sync reicht zurück</string>
     <string name="set_days">%1$d Tage</string>
-    <string name="set_backfill_note">Gilt für die erste Sync nach der Kopplung. Der Server nimmt höchstens 45 Tage an; ältere Daten kommen aus der Health-Connect-Exportdatei.</string>
+    <string name="set_backfill_note">Gilt für die erste Sync nach der Kopplung. Der Server nimmt höchstens 45 Tage an; ältere Daten werden nicht nachgeladen.</string>
     <string name="set_wifi">Nur WLAN</string>
     <string name="set_battery">Nur wenn der Akku nicht schwach ist</string>
+    <string name="set_gadgetbridge">Gadgetbridge-Datenquelle</string>
+    <string name="set_gadgetbridge_note">Aktiviere in Gadgetbridge Einstellungen → Auto export und wähle die exportierte Datei „Gadgetbridge“ hier.</string>
+    <string name="set_gadgetbridge_picked">Exportdatei gewählt.</string>
     <string name="set_metrics">Zu sendende Datentypen</string>
     <string name="set_unpair">Entkoppeln und Token vergessen</string>
     <string name="set_about">Version %1$s · keine Analyse · AGPL-3.0-or-later</string>
@@ -108,9 +108,8 @@
     <string name="m_workouts">Training</string>
 
     <string name="err_not_paired">Dieses Telefon ist noch nicht gekoppelt. Öffne die Einstellungen und koppele es mit deiner Nextcloud.</string>
-    <string name="err_hc_unavailable">Health Connect fehlt oder braucht ein Update.</string>
-    <string name="err_no_permission">Der Health-Connect-Zugriff fehlt. Öffne den Tab Status und tippe auf „Zugriff erlauben“.</string>
-    <string name="err_no_bg_permission">Health Connect hat das Lesen im Hintergrund nicht erlaubt. Öffne die App einmal und erlaube „Im Hintergrund auf Daten zugreifen“.</string>
+    <string name="err_source_unavailable">Gadgetbridge-Daten sind nicht verfügbar. Prüfe, ob Gadgetbridge installiert ist, der Auto-Export aktiv ist und die Exportdatei in den Einstellungen gewählt ist.</string>
+    <string name="err_no_permission">Die Datenquelle kann nicht gelesen werden. Öffne den Tab Status und wähle die Gadgetbridge-Exportdatei.</string>
     <string name="err_network">Keine Verbindung zu deinem Server. Es wird automatisch erneut versucht.</string>
     <string name="err_tls">Die sichere Verbindung ist fehlgeschlagen (Zertifikat oder HTTPS). Prüfe Serveradresse und Zertifikat.</string>
     <string name="err_unauthorized">Der Server akzeptiert das Token nicht mehr. Erzeuge in Nextcloud einen neuen Kopplungscode und koppele erneut.</string>

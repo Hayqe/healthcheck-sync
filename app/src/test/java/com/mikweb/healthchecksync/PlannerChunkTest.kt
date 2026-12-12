@@ -93,30 +93,3 @@ class PlannerChunkTest {
         assertEquals(a, b)
     }
 }
-
-class HourFallbackTest {
-    private val utc = ZoneId.of("UTC")
-    private val h0 = Instant.parse("2026-12-01T10:00:00Z")
-
-    @Test fun splitsAcrossHourBoundaryProportionally() {
-        val b = HourFallback.buckets(listOf(RawAmount(h0.plusSeconds(3000), h0.plusSeconds(4200), "a", 1200.0)), utc) // 10:50-11:10
-        assertEquals(2, b.size)
-        assertEquals(600.0, b[0].value, 0.001)
-        assertEquals(600.0, b[1].value, 0.001)
-        assertEquals(h0, b[0].start)
-    }
-
-    @Test fun twoAppsAreNotAddedUp() {
-        val b = HourFallback.buckets(listOf(
-            RawAmount(h0, h0.plusSeconds(600), "watch", 800.0), RawAmount(h0.plusSeconds(60), h0.plusSeconds(700), "phone", 500.0),
-            RawAmount(h0.plusSeconds(900), h0.plusSeconds(1200), "watch", 100.0),
-        ), utc)
-        assertEquals(1, b.size)
-        assertEquals(900.0, b[0].value, 0.001) // watch 800+100 beats phone 500
-    }
-
-    @Test fun ignoresZeroAndHandlesInstantRecords() {
-        val b = HourFallback.buckets(listOf(RawAmount(h0, h0, "a", 5.0), RawAmount(h0, h0.plusSeconds(10), "a", 0.0)), utc)
-        assertEquals(1, b.size); assertEquals(5.0, b[0].value, 0.0)
-    }
-}

@@ -1,8 +1,8 @@
 package com.mikweb.healthchecksync.data
 
 import android.content.Context
+import android.net.Uri
 import android.os.Build
-import androidx.health.connect.client.HealthConnectClient
 import com.mikweb.healthchecksync.BuildConfig
 import com.mikweb.healthchecksync.core.*
 import kotlinx.coroutines.CancellationException
@@ -52,9 +52,7 @@ object SyncEngine {
         } catch (e: SyncException) {
             SyncResult(false, rows, chunks, e.code, e.detail)
         } catch (e: SecurityException) {
-            val bg = runCatching { HcReader(ctx, HealthConnectClient.getOrCreate(ctx)).grantedPermissions() }.getOrDefault(emptySet())
-            val code = if (HcPermissions.BACKGROUND !in bg && trigger == "periodic") SyncErrorCode.NO_BACKGROUND_PERMISSION else SyncErrorCode.NO_PERMISSION
-            SyncResult(false, rows, chunks, code, e.message.orEmpty())
+            SyncResult(false, rows, chunks, SyncErrorCode.NO_PERMISSION, e.message.orEmpty())
         } catch (e: Exception) {
             SyncResult(false, rows, chunks, SyncErrorCode.OTHER, "${e.javaClass.simpleName}: ${e.message}")
         }
@@ -66,10 +64,13 @@ object SyncEngine {
     private suspend fun sync(ctx: Context, prefs: Prefs, trigger: String, progress: (Int, Int) -> Unit): SyncResult {
         val st = prefs.state.value
         if (!st.paired) throw SyncException(SyncErrorCode.NOT_PAIRED)
-        if (HealthConnectClient.getSdkStatus(ctx) != HealthConnectClient.SDK_AVAILABLE) throw SyncException(SyncErrorCode.HC_UNAVAILABLE)
-        val reader = HcReader(ctx, HealthConnectClient.getOrCreate(ctx))
-        val granted = reader.grantedPermissions()
-        val metrics = Metric.entries.filter { st.enabled(it) && HcPermissions.granted(it, granted) }.toSet()
+
+        val uri = st.gadgetbridgeDbUri.takeIf { it.isNotEmpty() }?.let(Uri::parse)
+        val source = GadgetbridgeReader(ctx, uri)
+        val avail = source.availability()
+        if (avail != SourceAvailability.READY) throw SyncException(SyncErrorCode.SOURCE_UNAVAILABLE, avail.name.lowercase())
+
+        val metrics = source.readable(Metric.entries.filter { st.enabled(it) }).toSet()
         if (metrics.isEmpty()) throw SyncException(SyncErrorCode.NO_PERMISSION)
 
         val api = ApiClient(prefs.server, prefs.token, st.unsafeLan)
@@ -82,7 +83,7 @@ object SyncEngine {
         _status.value = SyncStatus.Running(0, windows.size, 0)
 
         for ((i, w) in windows.withIndex()) {
-            val data = reader.read(w, metrics)
+            val data = source.read(w, metrics)
             var windowRows = 0
             for (part in Chunker.split(data)) {
                 windowRows += sendWithRetry(api, device, w, part)

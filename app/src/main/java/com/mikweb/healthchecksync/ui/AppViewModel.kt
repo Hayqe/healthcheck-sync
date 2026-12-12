@@ -2,9 +2,8 @@ package com.mikweb.healthchecksync.ui
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
-import androidx.health.connect.client.HealthConnectClient
-import androidx.health.connect.client.HealthConnectFeatures
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mikweb.healthchecksync.BuildConfig
@@ -16,18 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class HcStatus { UNKNOWN, AVAILABLE, UPDATE_REQUIRED, UNAVAILABLE }
-
-data class HcState(
-    val status: HcStatus = HcStatus.UNKNOWN,
-    val granted: Set<String> = emptySet(),
-    /** extra permissions this Health Connect version supports (background reading, history) */
-    val extras: Set<String> = emptySet(),
-) {
-    fun missing(enabled: List<Metric>): List<Metric> = enabled.filter { !HcPermissions.granted(it, granted) }
-    val backgroundGranted get() = HcPermissions.BACKGROUND in granted
-    val allRequested: Set<String> get() = HcPermissions.all(extras)
-}
+/** null = not checked yet */
+typealias SourceUi = SourceAvailability?
 
 sealed class PairUi {
     data object Idle : PairUi()
@@ -40,37 +29,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs.get(app)
     val state: StateFlow<PrefsState> = prefs.state
     val sync: StateFlow<SyncStatus> = SyncEngine.status
-    val hc = MutableStateFlow(HcState())
+    val source = MutableStateFlow<SourceUi>(null)
     val pair = MutableStateFlow<PairUi>(PairUi.Idle)
     val pendingLink = MutableStateFlow<String?>(null)
 
     private val ctx: Context get() = getApplication()
 
-    fun refreshHc() {
+    fun refreshSource() {
         viewModelScope.launch {
-            val st = HealthConnectClient.getSdkStatus(ctx)
-            val status = when (st) {
-                HealthConnectClient.SDK_AVAILABLE -> HcStatus.AVAILABLE
-                HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> HcStatus.UPDATE_REQUIRED
-                else -> HcStatus.UNAVAILABLE
-            }
-            if (status != HcStatus.AVAILABLE) { hc.value = HcState(status); return@launch }
-            val s = withContext(Dispatchers.IO) {
-                runCatching {
-                    val client = HealthConnectClient.getOrCreate(ctx)
-                    HcState(HcStatus.AVAILABLE, client.permissionController.getGrantedPermissions(), supportedExtras(client))
-                }.getOrDefault(HcState(HcStatus.AVAILABLE))
-            }
-            hc.value = s
+            val uri = state.value.gadgetbridgeDbUri.takeIf { it.isNotEmpty() }?.let(Uri::parse)
+            val a = withContext(Dispatchers.IO) { GadgetbridgeReader(ctx, uri).availability() }
+            source.value = a
         }
     }
 
-    private fun supportedExtras(client: HealthConnectClient): Set<String> {
-        val out = HashSet<String>()
-        val f = client.features
-        if (f.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE) out += HcPermissions.BACKGROUND
-        if (f.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE) out += HcPermissions.HISTORY
-        return out
+    /** Called when the user picks the exported `Gadgetbridge` file: keep read access and store the uri. */
+    fun pickGadgetbridgeDb(uri: Uri) {
+        runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        prefs.update { putString("gbDbUri", uri.toString()) }
+        refreshSource()
     }
 
     fun syncNow() = Scheduler.syncNow(ctx)

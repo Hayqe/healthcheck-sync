@@ -10,13 +10,13 @@
     <string name="btn_grant">Allow access</string>
 
     <string name="onb_title">Your health data goes to your own server only</string>
-    <string name="onb_lead">Health Check Sync reads your Health Connect data and sends it to the Health Check app on your own Nextcloud.</string>
+    <string name="onb_lead">Health Check Sync reads the health data Gadgetbridge collects from your watch or band and sends it to the Health Check app on your own Nextcloud.</string>
     <string name="onb_1">Nothing goes to us or any third party: no accounts, no analytics, no ads. The only server this app talks to is the one you pair.</string>
     <string name="onb_2">It syncs by itself every few hours, in the background. You can also tap “Sync now”.</string>
-    <string name="onb_3">The app only reads. It never writes to Health Connect. You choose which data types it may see.</string>
+    <string name="onb_3">The app only reads Gadgetbridge\'s exported data. It never writes to Gadgetbridge. You choose which data types it may send.</string>
     <string name="set_privacy">Privacy policy</string>
     <string name="privacy_title">Privacy policy</string>
-    <string name="privacy_body">Health Check Sync reads the Health Connect data types you allow (steps, distance, active calories, floors, heart rate, resting heart rate, heart rate variability, blood oxygen, VO2 max, weight, body fat, blood pressure, blood glucose, sleep and exercise sessions) and sends them over HTTPS to the Nextcloud server you paired, and to no other address.\n\nThe app has no analytics, no tracking, no advertising and no developer server. The access token is stored encrypted on this phone. Sync history and settings stay on this phone. You can stop at any time: remove the pairing in Settings, revoke the permissions in Health Connect, or uninstall the app.\n\nWhat your Nextcloud does with the data is governed by your own server and the Health Check app. This app does not provide medical advice.</string>
+    <string name="privacy_body">Health Check Sync reads the Gadgetbridge export you choose (steps, distance, active calories, heart rate, resting heart rate, blood oxygen, sleep and workouts) and sends them over HTTPS to the Nextcloud server you paired, and to no other address.\n\nIt does not use Google services or Health Connect. The app has no analytics, no tracking, no advertising and no developer server. The access token is stored encrypted on this phone. Sync history and settings stay on this phone. You can stop at any time: remove the pairing in Settings or uninstall the app.\n\nWhat your Nextcloud does with the data is governed by your own server and the Health Check app. This app does not provide medical advice.</string>
 
     <string name="pair_title">Connect to your Nextcloud</string>
     <string name="pair_intro">In Nextcloud open Health Check → Data → Android sync and create a pairing code. Then scan it here.</string>
@@ -54,17 +54,14 @@
     <string name="fresh_title">Newest data per type</string>
     <string name="fresh_none">nothing sent yet</string>
 
-    <string name="hc_unavailable_title">Health Connect is not available</string>
-    <string name="hc_unavailable_body">This phone does not support Health Connect (Android 9 or newer is required, and the manufacturer must provide it).</string>
-    <string name="hc_update_title">Health Connect needs an update</string>
-    <string name="hc_update_body_14">On Android 14 and newer Health Connect is part of the system. Open its settings and install pending system or Google Play updates.</string>
-    <string name="hc_update_body_old">On Android 13 and older, install or update the “Health Connect by Android” app from Google Play.</string>
-    <string name="btn_open_hc_settings">Open Health Connect</string>
-    <string name="btn_open_play">Open Google Play</string>
-    <string name="perm_title">Allow access to Health Connect</string>
-    <string name="perm_body">Health Check Sync needs read access to these data types:</string>
-    <string name="perm_bg_title">Allow reading in the background</string>
-    <string name="perm_bg_body">Without this permission automatic sync cannot read Health Connect while the app is closed. Tap below and allow “Access data in the background”.</string>
+    <string name="src_provider_title">Gadgetbridge is not installed</string>
+    <string name="src_provider_body">Health Check Sync reads the data Gadgetbridge exports from your Huawei/Honor watch or band. Install Gadgetbridge and pair your device there first.</string>
+    <string name="btn_open_fdroid">Get Gadgetbridge</string>
+    <string name="src_no_export_title">Choose the Gadgetbridge export</string>
+    <string name="src_no_export_body">Enable auto-export in Gadgetbridge (Settings → Auto export) and pick the exported “Gadgetbridge” file.</string>
+    <string name="src_no_access_title">Cannot read the export file</string>
+    <string name="src_no_access_body">The chosen file cannot be read. Pick the current Gadgetbridge export file again.</string>
+    <string name="btn_pick_export">Choose export file</string>
     <string name="batt_title">Keep sync running</string>
     <string name="batt_body">Some phones stop background apps. If syncs stop appearing in the log, set this app’s battery usage to “Unrestricted”.</string>
     <string name="btn_battery_settings">App settings</string>
@@ -81,9 +78,12 @@
     <string name="set_hours">%1$d h</string>
     <string name="set_backfill">First sync goes back</string>
     <string name="set_days">%1$d days</string>
-    <string name="set_backfill_note">Applies to the first sync after pairing. The server accepts at most 45 days; older history comes from the Health Connect export file.</string>
+    <string name="set_backfill_note">Applies to the first sync after pairing. The server accepts at most 45 days; older history is not backfilled.</string>
     <string name="set_wifi">Wi-Fi only</string>
     <string name="set_battery">Only when the battery is not low</string>
+    <string name="set_gadgetbridge">Gadgetbridge data source</string>
+    <string name="set_gadgetbridge_note">In Gadgetbridge enable Settings → Auto export, then pick the exported “Gadgetbridge” file here.</string>
+    <string name="set_gadgetbridge_picked">Export file chosen.</string>
     <string name="set_metrics">Data types to send</string>
     <string name="set_unpair">Unpair and forget token</string>
     <string name="set_about">Version %1$s · no analytics · AGPL-3.0-or-later</string>
@@ -108,9 +108,8 @@
     <string name="m_workouts">Workouts</string>
 
     <string name="err_not_paired">This phone is not paired yet. Open Settings and pair it with your Nextcloud.</string>
-    <string name="err_hc_unavailable">Health Connect is missing or needs an update.</string>
-    <string name="err_no_permission">Health Connect access is missing. Open the Status tab and tap “Allow access”.</string>
-    <string name="err_no_bg_permission">Health Connect did not allow reading in the background. Open the app once and allow “Access data in the background”.</string>
+    <string name="err_source_unavailable">Gadgetbridge data is not available. Check that Gadgetbridge is installed, auto-export is enabled, and the export file is chosen in Settings.</string>
+    <string name="err_no_permission">The data source cannot be read. Open the Status tab and pick the Gadgetbridge export file.</string>
     <string name="err_network">No connection to your server. It will try again automatically.</string>
     <string name="err_tls">The secure connection failed (certificate or HTTPS problem). Check the server address and its certificate.</string>
     <string name="err_unauthorized">The server does not accept the token any more. Create a new pairing code in Nextcloud and pair again.</string>

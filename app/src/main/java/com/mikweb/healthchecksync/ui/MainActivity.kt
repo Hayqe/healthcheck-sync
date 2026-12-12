@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
 private fun Root(vm: AppViewModel) {
     val st by vm.state.collectAsState()
     val pending by vm.pendingLink.collectAsState()
-    LifecycleResumeEffect(Unit) { vm.refreshHc(); onPauseOrDispose {} }
+    LifecycleResumeEffect(Unit) { vm.refreshSource(); onPauseOrDispose {} }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when {
