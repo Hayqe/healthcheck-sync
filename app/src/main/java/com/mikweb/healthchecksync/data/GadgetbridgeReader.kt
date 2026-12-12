@@ -133,15 +133,21 @@ class GadgetbridgeReader(private val ctx: Context, private val dbUri: Uri?) : He
 
     private fun queryWorkouts(db: SQLiteDatabase, w: Window): List<GadgetbridgeMapper.WorkoutRow> {
         val sql = """
-            SELECT START_TIMESTAMP, END_TIMESTAMP, TYPE, DISTANCE, CALORIES
-            FROM HUAWEI_WORKOUT_SUMMARY_SAMPLE
-            WHERE END_TIMESTAMP >= ? AND START_TIMESTAMP <= ?
-            ORDER BY START_TIMESTAMP
+            SELECT w.START_TIMESTAMP, w.END_TIMESTAMP, w.TYPE, w.DISTANCE, w.CALORIES,
+                   (SELECT CAST(ROUND(AVG(d.HEART_RATE & 255)) AS INTEGER)
+                    FROM HUAWEI_WORKOUT_DATA_SAMPLE d
+                    WHERE d.WORKOUT_ID = w.WORKOUT_ID AND (d.HEART_RATE & 255) BETWEEN 20 AND 250) AS HR_AVG
+            FROM HUAWEI_WORKOUT_SUMMARY_SAMPLE w
+            WHERE w.END_TIMESTAMP >= ? AND w.START_TIMESTAMP <= ?
+            ORDER BY w.START_TIMESTAMP
         """.trimIndent()
         val out = ArrayList<GadgetbridgeMapper.WorkoutRow>()
         db.rawQuery(sql, arrayOf(w.since.epochSecond.toString(), w.until.epochSecond.toString())).use { c ->
-            // TYPE is a GreenDAO byte (signed); mask to unsigned so values > 127 (e.g. 135 = rowing machine) map correctly.
-            while (c.moveToNext()) out += GadgetbridgeMapper.WorkoutRow(c.getLong(0), c.getLong(1), c.getInt(2) and 0xFF, c.getInt(3), c.getInt(4))
+            // TYPE and HEART_RATE are GreenDAO bytes (signed); mask to unsigned so values > 127 map correctly.
+            while (c.moveToNext()) out += GadgetbridgeMapper.WorkoutRow(
+                c.getLong(0), c.getLong(1), c.getInt(2) and 0xFF, c.getInt(3), c.getInt(4),
+                if (c.isNull(5)) null else c.getInt(5),
+            )
         }
         return out
     }

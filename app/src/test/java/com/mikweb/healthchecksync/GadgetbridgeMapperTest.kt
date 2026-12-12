@@ -121,6 +121,20 @@ class GadgetbridgeMapperTest {
     }
 
     @Test
+    fun workoutAverageHeartRateIsPassedThrough() {
+        val workouts = listOf(GadgetbridgeMapper.WorkoutRow(startSec = 3600L, endSec = 7200L, type = 6, distanceM = 0, calories = 300, hrAvg = 166))
+        val d = GadgetbridgeMapper.map(emptyList(), emptyList(), emptyList(), workouts, setOf(Metric.WORKOUTS), zone)
+        assertEquals(166, d.workouts[0].hrAvg)
+    }
+
+    @Test
+    fun workoutWithoutHeartRateHasNullHrAvg() {
+        val workouts = listOf(GadgetbridgeMapper.WorkoutRow(startSec = 3600L, endSec = 7200L, type = 1, distanceM = 100, calories = 5))
+        val d = GadgetbridgeMapper.map(emptyList(), emptyList(), emptyList(), workouts, setOf(Metric.WORKOUTS), zone)
+        assertEquals(null, d.workouts[0].hrAvg)
+    }
+
+    @Test
     fun unsupportedMetricsProduceNoRows() {
         val rows = activity(
             GadgetbridgeMapper.ActivityRow(3600L, steps = 10, calories = 0, distanceM = 0, spo = 0, heartRate = 0, restingHr = 0),

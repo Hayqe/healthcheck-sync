@@ -31,7 +31,7 @@ object GadgetbridgeMapper {
 
     data class SleepStatsRow(val timestampMs: Long, val wakeupTimeMs: Long)
 
-    data class WorkoutRow(val startSec: Long, val endSec: Long, val type: Int, val distanceM: Int, val calories: Int)
+    data class WorkoutRow(val startSec: Long, val endSec: Long, val type: Int, val distanceM: Int, val calories: Int, val hrAvg: Int? = null)
 
     /** Huawei sleep stage int -> contract stage name (mirrors HuaweiSleepSessionProvider.sleepStageToActivityKind). */
     fun sleepStageName(stage: Int): String = when (stage) {
@@ -110,7 +110,7 @@ object GadgetbridgeMapper {
                 workoutTypeName(it.type),
                 it.distanceM.takeIf { v -> v > 0 }?.toDouble(),
                 it.calories.takeIf { v -> v > 0 }?.toDouble(),
-                null,
+                it.hrAvg,
             )
         })
         return d.copy(days = days)
