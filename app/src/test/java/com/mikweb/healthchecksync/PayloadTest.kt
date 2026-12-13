@@ -1,6 +1,7 @@
 package com.mikweb.healthchecksync
 
 import com.mikweb.healthchecksync.core.*
+import com.mikweb.healthchecksync.data.HcReader
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.Instant
@@ -58,6 +59,14 @@ class PayloadTest {
         assertEquals(6200.0, w.getJSONObject(0).getDouble("distanceM"), 0.0)
         assertEquals(148, w.getJSONObject(0).getInt("hrAvg"))
         assertFalse(w.getJSONObject(1).has("distanceM"))
+    }
+
+    @Test fun exerciseNameMapsKnownTypes() {
+        assertEquals("BootCamp", HcReader.exerciseName(10))
+        assertEquals("Running", HcReader.exerciseName(56))
+        assertEquals("Weightlifting", HcReader.exerciseName(81))
+        assertEquals("Other", HcReader.exerciseName(0))
+        assertEquals("Other", HcReader.exerciseName(999))
     }
 
     @Test fun heartRateThinnedToOnePerMinuteMean() {

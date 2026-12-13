@@ -26,8 +26,10 @@ Android app does on top of it, for whoever maintains the server side.
 * `samples.sleep`: one entry per stage; stage ids map `1,7→awake 2→sleeping 3→out_of_bed 4→light 5→deep 6→rem else unknown`;
   a session without stages becomes one `sleeping` entry. Sessions overlapping the window are sent whole.
 * `samples.glucose`: `mgdl` plus `meal` (`general|fasting|before_meal|after_meal`, omitted when unknown).
-* `samples.workouts`: `type` is a readable name (`Running`, `Biking`, `StrengthTraining`, ...; `Other` if unknown).
-  `distanceM`, `kcal` and `hrAvg` come from a Health Connect aggregate over the session; omitted when not permitted/available.
+* `samples.workouts`: `type` is the session `title` when present (the original name, e.g. "CrossFit"), otherwise a
+  readable name derived from the exercise type (`Running`, `Biking`, `StrengthTraining`, ...; `Other` if unknown).
+  `distanceM`, `kcal` and `hrAvg` come from a Health Connect aggregate over the session (kcal prefers total over active
+  energy, with a raw-record fallback when the aggregate is empty); omitted when not permitted/available.
 * Blood pressure `pulse` and weight `fatPct` are not sent.
 
 ## Cursor and retries (client behaviour)

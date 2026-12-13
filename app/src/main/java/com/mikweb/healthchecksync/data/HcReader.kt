@@ -40,11 +40,14 @@ object HcPermissions {
         Metric.WORKOUTS to listOf(ExerciseSessionRecord::class),
     )
 
+    /** Supplementary records read opportunistically (workout total kcal): requested, but never gate a metric. */
+    val extraRecords: List<KClass<out Record>> = listOf(TotalCaloriesBurnedRecord::class)
+
     fun readPermission(m: Metric): List<String> = records.getValue(m).map { HealthPermission.getReadPermission(it) }
 
     /** All permissions the app asks for in one dialog: every read permission, plus history and background. */
     fun all(includeExtras: Set<String>): Set<String> =
-        Metric.entries.flatMap { readPermission(it) }.toSet() + includeExtras
+        (Metric.entries.flatMap { readPermission(it) } + extraRecords.map { HealthPermission.getReadPermission(it) }).toSet() + includeExtras
 
     fun granted(m: Metric, grantedSet: Set<String>) = readPermission(m).all { it in grantedSet }
 }
@@ -158,29 +161,67 @@ class HcReader(context: Context, private val client: HealthConnectClient) {
         1, 7 -> "awake"; 2 -> "sleeping"; 3 -> "out_of_bed"; 4 -> "light"; 5 -> "deep"; 6 -> "rem"; else -> "unknown"
     }
 
-    private suspend fun workouts(recs: List<ExerciseSessionRecord>, metrics: Set<Metric>): List<WorkoutItem> = recs.map { r ->
-        var dist: Double? = null; var kcal: Double? = null; var hr: Int? = null
+    private suspend fun workouts(recs: List<ExerciseSessionRecord>, metrics: Set<Metric>): List<WorkoutItem> {
         val granted = grantedPermissions()
-        val wanted = HashSet<androidx.health.connect.client.aggregate.AggregateMetric<*>>()
-        if (HealthPermission.getReadPermission(DistanceRecord::class) in granted) wanted += DistanceRecord.DISTANCE_TOTAL
-        if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted) wanted += ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL
-        if (HealthPermission.getReadPermission(HeartRateRecord::class) in granted) wanted += HeartRateRecord.BPM_AVG
-        if (wanted.isNotEmpty()) runCatching {
-            val a = client.aggregate(AggregateRequest(wanted, TimeRangeFilter.between(r.startTime, r.endTime)))
-            dist = a[DistanceRecord.DISTANCE_TOTAL]?.inMeters
-            kcal = a[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
-            hr = a[HeartRateRecord.BPM_AVG]?.toInt()
+        val out = ArrayList<WorkoutItem>(recs.size)
+        for (r in recs) {
+            val range = TimeRangeFilter.between(r.startTime, r.endTime)
+            var dist: Double? = null; var totalKcal: Double? = null; var activeKcal: Double? = null; var hr: Int? = null
+
+            val wanted = HashSet<androidx.health.connect.client.aggregate.AggregateMetric<*>>()
+            if (HealthPermission.getReadPermission(DistanceRecord::class) in granted) wanted += DistanceRecord.DISTANCE_TOTAL
+            if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in granted) wanted += TotalCaloriesBurnedRecord.ENERGY_TOTAL
+            if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted) wanted += ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL
+            if (HealthPermission.getReadPermission(HeartRateRecord::class) in granted) wanted += HeartRateRecord.BPM_AVG
+            if (wanted.isNotEmpty()) runCatching {
+                val a = client.aggregate(AggregateRequest(wanted, range))
+                dist = a[DistanceRecord.DISTANCE_TOTAL]?.inMeters
+                totalKcal = a[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories
+                activeKcal = a[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
+                hr = a[HeartRateRecord.BPM_AVG]?.toInt()
+            }
+
+            // Fallback when Health Connect's aggregation returns nothing (writing app not in its priority list).
+            if (dist == null && HealthPermission.getReadPermission(DistanceRecord::class) in granted) {
+                dist = readAll<DistanceRecord>(range).sumOf { it.distance.inMeters }.takeIf { it > 0.0 }
+            }
+            if (totalKcal == null && HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in granted) {
+                totalKcal = readAll<TotalCaloriesBurnedRecord>(range).sumOf { it.energy.inKilocalories }.takeIf { it > 0.0 }
+            }
+            if (activeKcal == null && HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted) {
+                activeKcal = readAll<ActiveCaloriesBurnedRecord>(range).sumOf { it.energy.inKilocalories }.takeIf { it > 0.0 }
+            }
+            if (hr == null && HealthPermission.getReadPermission(HeartRateRecord::class) in granted) {
+                val bpm = readAll<HeartRateRecord>(range).flatMap { it.samples.map { s -> s.beatsPerMinute.toInt() } }.filter { it in 20..250 }
+                if (bpm.isNotEmpty()) hr = Math.round(bpm.average()).toInt()
+            }
+
+            val kcal = totalKcal?.takeIf { it > 0.0 } ?: activeKcal?.takeIf { it > 0.0 }
+            val name = r.title?.trim()?.toString()?.takeIf { it.isNotEmpty() } ?: exerciseName(r.exerciseType)
+            out += WorkoutItem(r.startTime, off(r.startTime, r.startZoneOffset), r.endTime, off(r.endTime, r.endZoneOffset), name, dist?.takeIf { it > 0.0 }, kcal, hr)
         }
-        WorkoutItem(r.startTime, off(r.startTime, r.startZoneOffset), r.endTime, off(r.endTime, r.endZoneOffset), exerciseName(r.exerciseType), dist, kcal, hr)
+        return out
     }
 
     companion object {
         private val names = mapOf(
-            8 to "Biking", 9 to "Biking", 56 to "Running", 57 to "Running", 79 to "Walking", 74 to "Swimming", 73 to "Swimming",
-            70 to "StrengthTraining", 81 to "StrengthTraining", 83 to "Yoga", 37 to "Hiking", 48 to "Pilates", 36 to "Hiit",
-            25 to "Elliptical", 53 to "Rowing", 54 to "Rowing", 64 to "Soccer", 76 to "Tennis", 16 to "Dancing", 71 to "Stretching",
-            61 to "Skiing", 62 to "Snowboarding", 68 to "StairClimbing", 69 to "StairClimbing", 51 to "Climbing", 44 to "MartialArts",
-            11 to "Boxing", 5 to "Basketball", 78 to "Volleyball", 75 to "TableTennis", 2 to "Badminton", 32 to "Golf", 0 to "Other",
+            0 to "Other",
+            2 to "Badminton", 4 to "Baseball", 5 to "Basketball",
+            8 to "Biking", 9 to "Biking", 10 to "BootCamp", 11 to "Boxing",
+            13 to "Calisthenics", 14 to "Cricket", 16 to "Dancing",
+            25 to "Elliptical", 26 to "ExerciseClass", 27 to "Fencing",
+            28 to "Football", 29 to "AustralianFootball", 31 to "FrisbeeDisc",
+            32 to "Golf", 33 to "GuidedBreathing", 34 to "Gymnastics", 35 to "Handball",
+            36 to "Hiit", 37 to "Hiking", 38 to "IceHockey", 39 to "IceSkating",
+            44 to "MartialArts", 46 to "Paddling", 47 to "Paragliding", 48 to "Pilates",
+            50 to "Racquetball", 51 to "RockClimbing", 52 to "RollerHockey", 53 to "Rowing", 54 to "Rowing",
+            55 to "Rugby", 56 to "Running", 57 to "Running", 58 to "Sailing", 59 to "ScubaDiving",
+            60 to "Skating", 61 to "Skiing", 62 to "Snowboarding", 63 to "Snowshoeing",
+            64 to "Soccer", 65 to "Softball", 66 to "Squash",
+            68 to "StairClimbing", 69 to "StairClimbing", 70 to "StrengthTraining",
+            71 to "Stretching", 72 to "Surfing", 73 to "Swimming", 74 to "Swimming",
+            75 to "TableTennis", 76 to "Tennis", 78 to "Volleyball", 79 to "Walking",
+            80 to "WaterPolo", 81 to "Weightlifting", 82 to "Wheelchair", 83 to "Yoga",
         )
         fun exerciseName(type: Int) = names[type] ?: "Other"
     }
