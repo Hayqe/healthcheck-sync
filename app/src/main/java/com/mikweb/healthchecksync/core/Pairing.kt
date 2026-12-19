@@ -43,6 +43,15 @@ object UrlPolicy {
         if (uri.rawQuery != null || uri.rawFragment != null || uri.userInfo != null) return null to PairingResult.Reason.BAD_SERVER
         return s.trimEnd('/') to null
     }
+
+    /** Inserts `/index.php` in front of the app path for servers without pretty URLs; no-op when it is already there. */
+    fun withIndexPhp(url: String): String {
+        val marker = "/apps/healthcheck/"
+        val i = url.indexOf(marker)
+        if (i < 0) return url
+        val before = url.substring(0, i)
+        return if (before.endsWith("/index.php")) url else before + "/index.php" + url.substring(i)
+    }
 }
 
 object PairingParser {

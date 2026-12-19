@@ -18,8 +18,16 @@ data class ApiResponse(val status: Int, val body: JSONObject?, val raw: String) 
 }
 
 /** The only network code of the app: talks to the user's own Nextcloud, nothing else. */
-class ApiClient(private val server: String, private val token: String, private val unsafeLan: Boolean) {
-    private val base get() = "$server/apps/healthcheck/api/ingest"
+class ApiClient(
+    private val server: String,
+    private val token: String,
+    private val unsafeLan: Boolean,
+    useIndexPhp: Boolean = false,
+) {
+    /** Becomes true once a 404 on the pretty URL is resolved by the `/index.php/...` form (remembered for the next requests). */
+    var indexPhp: Boolean = useIndexPhp
+        private set
+    private val base get() = "$server${if (indexPhp) "/index.php" else ""}/apps/healthcheck/api/ingest"
     private val userAgent = "HealthCheckSync/${BuildConfig.VERSION_NAME.removeSuffix("-debug")}"
 
     /** GET /ingest/ping: verifies server and token without sending data. */
@@ -35,6 +43,17 @@ class ApiClient(private val server: String, private val token: String, private v
     private fun call(url: String, method: String, body: String?): ApiResponse {
         val (norm, _) = UrlPolicy.normalize(server, unsafeLan, BuildConfig.DEBUG)
         if (norm == null) throw SyncException(SyncErrorCode.UNSAFE_URL, server)
+        val first = callOnce(url, method, body)
+        // A server without pretty URLs answers 404 to /apps/... but routes /index.php/apps/...: retry once.
+        if (first.status == 404 && !url.contains("/index.php")) {
+            val retried = callOnce(UrlPolicy.withIndexPhp(url), method, body)
+            if (retried.status != 404) indexPhp = true
+            return retried
+        }
+        return first
+    }
+
+    private fun callOnce(url: String, method: String, body: String?): ApiResponse {
         val c = try { URL(url).openConnection() as HttpURLConnection } catch (e: IOException) { throw SyncException(SyncErrorCode.NETWORK, e.message ?: "", e) }
         try {
             c.requestMethod = method

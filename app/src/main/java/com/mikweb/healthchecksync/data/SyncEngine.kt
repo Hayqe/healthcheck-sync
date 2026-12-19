@@ -72,7 +72,7 @@ object SyncEngine {
         val metrics = Metric.entries.filter { st.enabled(it) && HcPermissions.granted(it, granted) }.toSet()
         if (metrics.isEmpty()) throw SyncException(SyncErrorCode.NO_PERMISSION)
 
-        val api = ApiClient(prefs.server, prefs.token, st.unsafeLan)
+        val api = ApiClient(prefs.server, prefs.token, st.unsafeLan, prefs.useIndexPhp)
         val zone = ZoneId.systemDefault()
         val now = Instant.now()
         val windows = SyncPlanner.plan(now, st.cursorUntil?.let { Instant.ofEpochMilli(it) }, st.backfillDays, zone)
@@ -95,6 +95,7 @@ object SyncEngine {
             _status.value = SyncStatus.Running(i + 1, windows.size, rows)
         }
         if (windows.isEmpty()) prefs.setCursor(now.toEpochMilli())
+        if (api.indexPhp) prefs.setUseIndexPhp(true)
         return SyncResult(true, rows, chunks, null, "")
     }
 
