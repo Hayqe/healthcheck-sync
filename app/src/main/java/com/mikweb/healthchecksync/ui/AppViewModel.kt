@@ -67,9 +67,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val ui = withContext(Dispatchers.IO) {
                 try {
-                    val r = ApiClient(p.server, p.token, unsafeLan).ping()
+                    val api = ApiClient(p.server, p.token, unsafeLan)
+                    val r = api.ping()
                     if (r.ok) {
-                        prefs.pair(p.server, p.token)
+                        prefs.pair(p.server, p.token, api.indexPhp)
                         prefs.update { putBoolean("unsafeLan", unsafeLan) }
                         PairUi.Success(r.body?.optString("user_label")?.takeIf { it.isNotEmpty() })
                     } else {

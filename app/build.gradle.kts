@@ -20,8 +20,8 @@ android {
         applicationId = "com.mikweb.healthchecksync"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1-gadgetbridge"
+        versionCode = 3
+        versionName = "0.1.2-gadgetbridge"
         resourceConfigurations += listOf("en", "de", "it")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
