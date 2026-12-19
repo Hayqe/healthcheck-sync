@@ -62,10 +62,16 @@ class Prefs private constructor(private val ctx: Context) {
 
     val token: String get() = secure.getString("token", "") ?: ""
     val server: String get() = secure.getString("server", "") ?: ""
+    val useIndexPhp: Boolean get() = secure.getBoolean("useIndexPhp", false)
 
-    fun pair(server: String, token: String) {
-        secure.edit().putString("server", server).putString("token", token).apply()
+    fun pair(server: String, token: String, useIndexPhp: Boolean = false) {
+        secure.edit().putString("server", server).putString("token", token).putBoolean("useIndexPhp", useIndexPhp).apply()
         sp.edit().remove("cursor").apply() // a new server gets a fresh backfill
+        refresh()
+    }
+
+    fun setUseIndexPhp(v: Boolean) {
+        secure.edit().putBoolean("useIndexPhp", v).apply()
         refresh()
     }
 

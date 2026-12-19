@@ -69,4 +69,19 @@ class PairingTest {
         assertTrue(PairingParser.parseAny("healthcheck://pair?server=https%3A%2F%2Fa.example&token=$tok", "", false, false) is PairingResult.Ok)
         assertTrue(PairingParser.parseAny("https://a.example", tok, false, false) is PairingResult.Ok)
     }
+
+    @Test fun withIndexPhpInsertsBeforeAppPath() {
+        assertEquals("https://cloud.example.org/index.php/apps/healthcheck/api/ingest",
+            UrlPolicy.withIndexPhp("https://cloud.example.org/apps/healthcheck/api/ingest"))
+        assertEquals("https://cloud.example.org/index.php/apps/healthcheck/api/ingest/ping",
+            UrlPolicy.withIndexPhp("https://cloud.example.org/apps/healthcheck/api/ingest/ping"))
+        assertEquals("https://cloud.example.org/nextcloud/index.php/apps/healthcheck/api/ingest",
+            UrlPolicy.withIndexPhp("https://cloud.example.org/nextcloud/apps/healthcheck/api/ingest"))
+    }
+
+    @Test fun withIndexPhpLeavesOthersAlone() {
+        val already = "https://cloud.example.org/index.php/apps/healthcheck/api/ingest"
+        assertEquals(already, UrlPolicy.withIndexPhp(already))
+        assertEquals("https://cloud.example.org", UrlPolicy.withIndexPhp("https://cloud.example.org"))
+    }
 }
