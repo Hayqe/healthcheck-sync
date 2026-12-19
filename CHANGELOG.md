@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1 (2026-12-19)
+
+* Servers without pretty URLs: a 404 on the pretty ingest path is retried once with `/index.php` inserted
+  and the choice is remembered for later syncs (PR #3, thanks @Hayqe). The server (Health Check 0.13.7) also
+  embeds the exact ingest URL in the pairing QR now.
+* Workouts: calories now include Health Connect total calories (with the missing
+  `READ_TOTAL_CALORIES_BURNED` permission declared), and workout names use the session title
+  (e.g. "CrossFit") instead of falling back to "Other" (PR #2, thanks @Hayqe).
+
 ## 0.1.0 (2026-12-03)
 
 First release.
