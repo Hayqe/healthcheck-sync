@@ -63,6 +63,8 @@
     <string name="btn_open_play">Open Google Play</string>
     <string name="perm_title">Allow access to Health Connect</string>
     <string name="perm_body">Health Check Sync needs read access to these data types:</string>
+    <string name="perm_type_total_kcal">Total calories burned</string>
+    <string name="perm_type_speed">Speed</string>
     <string name="perm_bg_title">Allow reading in the background</string>
     <string name="perm_bg_body">Without this permission automatic sync cannot read Health Connect while the app is closed. Tap below and allow “Access data in the background”.</string>
     <string name="batt_title">Keep sync running</string>

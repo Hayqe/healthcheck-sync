@@ -280,8 +280,10 @@ private fun HcGuidance(vm: AppViewModel, hc: HcState, st: PrefsState, onGrant: (
         }
         HcStatus.AVAILABLE -> {
             val missing = hc.missing(Metric.entries.filter { st.enabled(it) })
-            if (missing.isNotEmpty()) {
-                InfoCard(Icons.Filled.Lock, stringResource(R.string.perm_title), stringResource(R.string.perm_body) + "\n" + missing.joinToString(", ") { ctx.getString(metricRes(it)) }, stringResource(R.string.btn_grant), onGrant)
+            val missingNames = missing.map { ctx.getString(metricRes(it)) } +
+                hc.missingExtras.mapNotNull { extraPermRes(it)?.let { r -> ctx.getString(r) } }
+            if (missingNames.isNotEmpty()) {
+                InfoCard(Icons.Filled.Lock, stringResource(R.string.perm_title), stringResource(R.string.perm_body) + "\n" + missingNames.joinToString(", "), stringResource(R.string.btn_grant), onGrant)
             } else if (hc.extras.contains(HcPermissions.BACKGROUND) && !hc.backgroundGranted) {
                 InfoCard(Icons.Filled.Info, stringResource(R.string.perm_bg_title), stringResource(R.string.perm_bg_body), stringResource(R.string.btn_grant), onGrant)
             } else if (st.paired) {
@@ -290,6 +292,12 @@ private fun HcGuidance(vm: AppViewModel, hc: HcState, st: PrefsState, onGrant: (
         }
         HcStatus.UNKNOWN -> {}
     }
+}
+
+private fun extraPermRes(p: String): Int? = when (p) {
+    androidx.health.connect.client.permission.HealthPermission.getReadPermission(androidx.health.connect.client.records.TotalCaloriesBurnedRecord::class) -> R.string.perm_type_total_kcal
+    androidx.health.connect.client.permission.HealthPermission.getReadPermission(androidx.health.connect.client.records.SpeedRecord::class) -> R.string.perm_type_speed
+    else -> null
 }
 
 private fun metricRes(m: Metric) = when (m) {

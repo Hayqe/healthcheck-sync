@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
+import androidx.health.connect.client.permission.HealthPermission
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mikweb.healthchecksync.BuildConfig
@@ -25,6 +26,7 @@ data class HcState(
     val extras: Set<String> = emptySet(),
 ) {
     fun missing(enabled: List<Metric>): List<Metric> = enabled.filter { !HcPermissions.granted(it, granted) }
+    val missingExtras: List<String> get() = HcPermissions.extraRecords.map { HealthPermission.getReadPermission(it) }.filter { it !in granted }
     val backgroundGranted get() = HcPermissions.BACKGROUND in granted
     val allRequested: Set<String> get() = HcPermissions.all(extras)
 }
