@@ -40,8 +40,8 @@ object HcPermissions {
         Metric.WORKOUTS to listOf(ExerciseSessionRecord::class),
     )
 
-    /** Supplementary records read opportunistically (workout total kcal): requested, but never gate a metric. */
-    val extraRecords: List<KClass<out Record>> = listOf(TotalCaloriesBurnedRecord::class)
+    /** Supplementary records read opportunistically (workout total kcal, speed): requested, but never gate a metric. */
+    val extraRecords: List<KClass<out Record>> = listOf(TotalCaloriesBurnedRecord::class, SpeedRecord::class)
 
     fun readPermission(m: Metric): List<String> = records.getValue(m).map { HealthPermission.getReadPermission(it) }
 
@@ -94,11 +94,14 @@ class HcReader(context: Context, private val client: HealthConnectClient) {
         return d.copy(days = days)
     }
 
-    private suspend inline fun <reified T : Record> readAll(range: TimeRangeFilter): List<T> {
+    private suspend inline fun <reified T : Record> readAll(
+        range: TimeRangeFilter,
+        dataOriginFilter: Set<androidx.health.connect.client.records.metadata.DataOrigin> = emptySet(),
+    ): List<T> {
         val out = ArrayList<T>()
         var token: String? = null
         do {
-            val r = client.readRecords(ReadRecordsRequest(recordType = T::class, timeRangeFilter = range, pageSize = 5000, pageToken = token))
+            val r = client.readRecords(ReadRecordsRequest(recordType = T::class, timeRangeFilter = range, dataOriginFilter = dataOriginFilter, pageSize = 5000, pageToken = token))
             out += r.records
             token = r.pageToken
         } while (!token.isNullOrEmpty())
@@ -166,6 +169,7 @@ class HcReader(context: Context, private val client: HealthConnectClient) {
         val out = ArrayList<WorkoutItem>(recs.size)
         for (r in recs) {
             val range = TimeRangeFilter.between(r.startTime, r.endTime)
+            val origin = setOf(r.metadata.dataOrigin)
             var dist: Double? = null; var totalKcal: Double? = null; var activeKcal: Double? = null; var hr: Int? = null
 
             val wanted = HashSet<androidx.health.connect.client.aggregate.AggregateMetric<*>>()
@@ -174,7 +178,7 @@ class HcReader(context: Context, private val client: HealthConnectClient) {
             if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted) wanted += ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL
             if (HealthPermission.getReadPermission(HeartRateRecord::class) in granted) wanted += HeartRateRecord.BPM_AVG
             if (wanted.isNotEmpty()) runCatching {
-                val a = client.aggregate(AggregateRequest(wanted, range))
+                val a = client.aggregate(AggregateRequest(wanted, range, dataOriginFilter = origin))
                 dist = a[DistanceRecord.DISTANCE_TOTAL]?.inMeters
                 totalKcal = a[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories
                 activeKcal = a[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
@@ -183,17 +187,28 @@ class HcReader(context: Context, private val client: HealthConnectClient) {
 
             // Fallback when Health Connect's aggregation returns nothing (writing app not in its priority list).
             if (dist == null && HealthPermission.getReadPermission(DistanceRecord::class) in granted) {
-                dist = readAll<DistanceRecord>(range).sumOf { it.distance.inMeters }.takeIf { it > 0.0 }
+                dist = readAll<DistanceRecord>(range, origin).sumOf { it.distance.inMeters }.takeIf { it > 0.0 }
             }
             if (totalKcal == null && HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in granted) {
-                totalKcal = readAll<TotalCaloriesBurnedRecord>(range).sumOf { it.energy.inKilocalories }.takeIf { it > 0.0 }
+                totalKcal = readAll<TotalCaloriesBurnedRecord>(range, origin).sumOf { it.energy.inKilocalories }.takeIf { it > 0.0 }
             }
             if (activeKcal == null && HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted) {
-                activeKcal = readAll<ActiveCaloriesBurnedRecord>(range).sumOf { it.energy.inKilocalories }.takeIf { it > 0.0 }
+                activeKcal = readAll<ActiveCaloriesBurnedRecord>(range, origin).sumOf { it.energy.inKilocalories }.takeIf { it > 0.0 }
             }
             if (hr == null && HealthPermission.getReadPermission(HeartRateRecord::class) in granted) {
-                val bpm = readAll<HeartRateRecord>(range).flatMap { it.samples.map { s -> s.beatsPerMinute.toInt() } }.filter { it in 20..250 }
+                val bpm = readAll<HeartRateRecord>(range, origin).flatMap { it.samples.map { s -> s.beatsPerMinute.toInt() } }.filter { it in 20..250 }
                 if (bpm.isNotEmpty()) hr = Math.round(bpm.average()).toInt()
+            }
+            // Some apps (Fitbit cycling) write speed samples instead of a usable distance record: integrate and take the larger value.
+            if (HealthPermission.getReadPermission(SpeedRecord::class) in granted) {
+                val speedDist = runCatching {
+                    val samples = readAll<SpeedRecord>(range, origin).flatMap { rec ->
+                        rec.samples.filter { !it.time.isBefore(r.startTime) && !it.time.isAfter(r.endTime) }
+                            .map { SpeedDistance.Sample(it.time.toEpochMilli(), it.speed.inMetersPerSecond) }
+                    }
+                    SpeedDistance.integrate(samples)
+                }.getOrNull()
+                if (speedDist != null && speedDist > (dist ?: 0.0)) dist = speedDist
             }
 
             val kcal = totalKcal?.takeIf { it > 0.0 } ?: activeKcal?.takeIf { it > 0.0 }

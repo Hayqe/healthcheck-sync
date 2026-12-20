@@ -28,8 +28,12 @@ Android app does on top of it, for whoever maintains the server side.
 * `samples.glucose`: `mgdl` plus `meal` (`general|fasting|before_meal|after_meal`, omitted when unknown).
 * `samples.workouts`: `type` is the session `title` when present (the original name, e.g. "CrossFit"), otherwise a
   readable name derived from the exercise type (`Running`, `Biking`, `StrengthTraining`, ...; `Other` if unknown).
-  `distanceM`, `kcal` and `hrAvg` come from a Health Connect aggregate over the session (kcal prefers total over active
-  energy, with a raw-record fallback when the aggregate is empty); omitted when not permitted/available.
+  `distanceM`, `kcal` and `hrAvg` come from a Health Connect aggregate over the session, restricted to the session's
+  own `dataOrigin` (records from other apps, e.g. the phone tracker, are ignored). `kcal` prefers total over active
+  energy from the same origin, with a raw-record fallback when the aggregate is empty; omitted when not
+  permitted/available. When `SpeedRecord` samples exist for the session origin (Fitbit writes speed instead of a
+  usable distance record for cycling), distance is also integrated from them and the larger value is sent; this needs
+  the supplementary `READ_SPEED` permission.
 * Blood pressure `pulse` and weight `fatPct` are not sent.
 
 ## Cursor and retries (client behaviour)
@@ -47,4 +51,6 @@ Android app does on top of it, for whoever maintains the server side.
 
 * Every timestamp is ISO 8601 with offset (`yyyy-MM-dd'T'HH:mm:ssXXX`, `Z` for UTC).
 * The app never sends data older than 44 local days.
-* Requests are idempotent: the same window re-sent produces byte-identical JSON for unchanged data.
+* Requests are idempotent: the same window re-sent produces byte-identical JSON for unchanged data. A workout re-sent
+  with corrected values (`distanceM`, `kcal`, `hrAvg`) updates the stored workout of the same start time/source; the
+  response reports it in `workouts_updated`.
